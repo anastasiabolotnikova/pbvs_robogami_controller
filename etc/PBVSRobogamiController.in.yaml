@@ -1,0 +1,93 @@
+---
+# If true, the FSM transitions are managed by an external tool
+Managed: false
+# If true and the FSM is self-managed, transitions should be triggered
+StepByStep: true
+# Change idle behaviour, if true the state is kept until transition,
+# otherwise the FSM holds the last state until transition
+IdleKeepState: true
+# Where to look for state libraries
+StatesLibraries:
+- "@MC_STATES_DEFAULT_RUNTIME_INSTALL_PREFIX@"
+- "@MC_STATES_RUNTIME_INSTALL_PREFIX@"
+# Where to look for state files
+StatesFiles:
+- "@MC_STATES_DEFAULT_RUNTIME_INSTALL_PREFIX@/data"
+- "@MC_STATES_RUNTIME_INSTALL_PREFIX@/data"
+# If true, state factory will be more verbose
+VerboseStateFactory: false
+
+# Number of robogami modules
+numModules: 3
+
+robots:
+  torso:
+    module: object/box
+
+# Torso's initial pose
+# Tune to match the real Vicon world-frame calibration
+torsoInitialRPY: [0.0, 1.57, 0.0]
+torsoInitialPosition: [0.0, 0.0, 0.0]
+
+# Torso positioning task
+torsoStiffness: 3.0
+torsoWeight: 100
+torsoPositionWeight: 0.1
+
+# Prepare to setup contact constraints
+constraints:
+- type: contact
+
+# Per-module kinematics constraint damper
+moduleKinematicsDamper: [0.1, 0.01, 0.5]
+
+# Per-module default posture task
+modulePostureStiffness: 0.5
+modulePostureWeight: 0.1
+
+# Low jointWeights for robogami passive DoFs
+moduleJointWeights:
+  x_l1rotx: 0.001
+  x_l1roty: 0.001
+  x_l1top: 0.001
+  x_l2rotx: 0.001
+  x_l2roty: 0.001
+  x_l2top: 0.001
+  x_l3rotx: 0.001
+  x_l3roty: 0.001
+  x_l3top: 0.001
+  l1topBase: 0.001
+  l2TopMove: 0.001
+  l3TopMove: 0.001
+
+# FSM text states
+states:
+
+  StretchOut:
+    base: RobogamiStretchOut
+    legTarget: 1.0 # ~57deg
+    completion:
+      OR:
+      - eval: 0.05
+      - timeout: 10.0
+
+  TorsoTiltPBVS:
+    base: RobogamiTorsoTiltPBVS
+    eeFrame: topCenter
+    rosTopic: /third_arm_1/vicon/base
+    rosTopicEE: /third_arm_1/vicon/ee
+    rosRate: 100.0 # fps
+    eeStiffness: 3.0
+    eeWeight: 300.0
+    torsoFilterSize: 3
+    eeFilterSize: 3
+    plotTorso: false
+    plotEE: true
+
+# Transitions map
+transitions:
+- [PBVSRobogamiController_Initial, OK, StretchOut, Strict]
+- [StretchOut, OK, TorsoTiltPBVS, Strict]
+
+# Initial state
+init: PBVSRobogamiController_Initial

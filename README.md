@@ -1,0 +1,62 @@
+PBVSRobogamiController (robogami torso-tilt compensation)
+================
+
+A limb composed of robogami modules is attached to a human's torso, and its
+top module holds a cup so that liquid in it does not spill while the person moves their
+torso. Torso and end-effector poses are measured by a Vicon system and are used as a feedback in mc_rtc controller. In RViz, the human torso is represented by a simplified geometry, a `box`.
+
+## Clone
+
+```
+git clone https://github.com/anastasiabolotnikova/pbvs_robogami_controller.git
+```
+
+## Build
+```
+mkdir -p build
+cd build
+cmake ../ -DCMAKE_BUILD_TYPE=RelWithDebInfo
+make
+sudo make install
+```
+
+## Configure
+Modify the mc_rtc configuration file `$INSTALL_PREFIX/etc/mc_rtc.yaml` so that it enables
+the newly installed PBVSRobogamiController. The `MainRobot` module here is just the
+dummy placeholder described above -- it isn't `torso`, and nothing about it needs to
+change if you swap it for something else:
+```
+# Dummy placeholder main robot -- see README; the actual torso is "torso", a
+# controller-local robot, not mc_rtc's MainRobot
+MainRobot:
+  module: object/box
+# Enabled controllers
+Enabled: [PBVSRobogamiController]
+```
+
+The number of Robogami modules chained onto `torso` is controlled by
+`etc/PBVSRobogamiController.in.yaml`'s `numModules` entry (default 3): `robogami_1`
+(attached to `torso`) through `robogami_<numModules>` (holding the end-effector).
+
+## Run
+
+Terminal 1
+```
+ros2 launch mc_rtc_ticker display.launch
+```
+
+Terminal 2
+```
+mc_rtc_ticker
+```
+
+### Testing without a real Vicon system
+
+`scripts/fake_vicon_publisher.py` publishes `geometry_msgs/PoseStamped` on
+`/third_arm_1/vicon/base` and `/third_arm_1/vicon/ee`: a sinusoidal torso tilt on `base`, and the
+same tilt coupled onto `ee` (`--ee-disturbance-gain`, default 1.0) to simulate an uncompensated
+cup, plus marker noise on both.
+
+```
+python3 scripts/fake_vicon_publisher.py
+```
