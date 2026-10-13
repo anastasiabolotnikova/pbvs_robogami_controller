@@ -68,6 +68,11 @@ void RobogamiTorsoTiltPBVS::start(mc_control::fsm::Controller & ctl)
   filterTorso_.resize(torsoFilterSize_);
   filterEE_.resize(eeFilterSize_);
 
+  // Reset per-entry state
+  gotTorsoUpdate_ = false;
+  gotEEUpdate_ = false;
+  stateTime_ = 0.0;
+
   // Get access to the global torso pose task
   torsoTask_ = static_cast<PBVSRobogamiController &>(ctl).torsoTask();
   // Get the current torso task target, set initial torso pose values
