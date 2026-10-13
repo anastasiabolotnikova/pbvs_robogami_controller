@@ -11,6 +11,7 @@
 #include <rclcpp/rclcpp.hpp>
 
 #include <atomic>
+#include <chrono>
 #include <thread>
 
 #include "MedianFilter.h"
@@ -74,7 +75,7 @@ struct RobogamiTorsoTiltPBVS : mc_control::fsm::State
 
 private:
   std::string eeRobot_;
-  std::string eeFrame_ = "topCenter";
+  std::string eeFrame_ = "endEffector";
 
   std::string rosTopicTorso_;
   std::string rosTopicEE_;
@@ -85,6 +86,8 @@ private:
 
   int torsoFilterSize_ = 3;
   int eeFilterSize_ = 3;
+
+  double viconTimeout_ = 0.5;
 
   bool plotTorso_ = false;
   bool plotEE_ = true;
@@ -111,6 +114,9 @@ private:
 
   std::atomic<bool> gotTorsoUpdate_{false};
   std::atomic<bool> gotEEUpdate_{false};
+
+  std::atomic<std::chrono::steady_clock::time_point> lastTorsoMsgTime_;
+  std::atomic<std::chrono::steady_clock::time_point> lastEEMsgTime_;
 
   double stateTime_ = 0.0;
 };

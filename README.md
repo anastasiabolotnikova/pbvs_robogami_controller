@@ -1,4 +1,5 @@
-PBVSRobogamiController (robogami torso-tilt compensation)
+# PBVSRobogamiController 
+Robogami torso-tilt compensation
 ================
 
 A limb composed of robogami modules is attached to a human's torso, and its
@@ -52,11 +53,12 @@ mc_rtc_ticker
 
 ### Testing without a real Vicon system
 
-`scripts/fake_vicon_publisher.py` publishes `geometry_msgs/PoseStamped` on
-`/third_arm_1/vicon/base` and `/third_arm_1/vicon/ee`: a sinusoidal torso tilt on `base`, and the
-same tilt coupled onto `ee` (`--ee-disturbance-gain`, default 1.0) to simulate an uncompensated
-cup, plus marker noise on both.
+`scripts/simulate_vicon_publisher.py` publishes `geometry_msgs/PoseStamped` on
+`/third_arm_1/vicon/base` and `/third_arm_1/vicon/ee`: a sinusoidal torso tilt on `base`, and on
+`ee` the mechanism's actual simulated pose (read back live via TF from `control/robogami_3/endEffector`,
+published by mc_rtc's ROS plugin -- `--ee-tf-frame` to change), plus marker noise on both. This
+requires `mc_rtc_ticker` to already be running so the TF frames exist.
 
 ```
-python3 scripts/fake_vicon_publisher.py
+python3 scripts/simulate_vicon_publisher.py
 ```

@@ -20,6 +20,7 @@ VerboseStateFactory: false
 # Number of robogami modules
 numModules: 3
 
+# Human torso representation
 robots:
   torso:
     module: object/box
@@ -73,21 +74,23 @@ states:
 
   TorsoTiltPBVS:
     base: RobogamiTorsoTiltPBVS
-    eeFrame: topCenter
+    eeFrame: endEffector
     rosTopic: /third_arm_1/vicon/base
     rosTopicEE: /third_arm_1/vicon/ee
     rosRate: 100.0 # fps
     eeStiffness: 3.0
-    eeWeight: 300.0
+    eeWeight: 100.0
     torsoFilterSize: 3
     eeFilterSize: 3
-    plotTorso: false
+    viconTimeout: 0.5 # vicon connection loss safety
+    plotTorso: true
     plotEE: true
 
 # Transitions map
 transitions:
 - [PBVSRobogamiController_Initial, OK, StretchOut, Strict]
 - [StretchOut, OK, TorsoTiltPBVS, Strict]
+- [TorsoTiltPBVS, ViconTimeout, StretchOut, Auto]
 
 # Initial state
 init: PBVSRobogamiController_Initial
