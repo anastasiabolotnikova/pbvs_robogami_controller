@@ -12,6 +12,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <mutex>
 #include <thread>
 
 #include "MedianFilter.h"
@@ -96,6 +97,12 @@ private:
   void updateTorso(const geometry_msgs::msg::PoseStamped::SharedPtr msg);
   void updateEE(const geometry_msgs::msg::PoseStamped::SharedPtr msg);
 
+  // Thread-safe reads of torso_/torsoRaw_/ee_/eeRaw_
+  sva::PTransformd torso() const;
+  sva::PTransformd torsoRaw() const;
+  sva::PTransformd ee() const;
+  sva::PTransformd eeRaw() const;
+
   mc_rtc::NodeHandlePtr node_;
   std::thread rosThread_;
   std::atomic<bool> spinning_{false};
@@ -107,6 +114,7 @@ private:
   PTFilter filterTorso_;
   PTFilter filterEE_;
 
+  mutable std::mutex poseMutex_;
   sva::PTransformd torso_ = sva::PTransformd::Identity();
   sva::PTransformd torsoRaw_ = sva::PTransformd::Identity();
   sva::PTransformd ee_ = sva::PTransformd::Identity();

@@ -4,6 +4,30 @@
 
 using Color = mc_rtc::gui::Color;
 
+sva::PTransformd RobogamiTorsoTiltPBVS::torso() const
+{
+  std::lock_guard<std::mutex> lock(poseMutex_);
+  return torso_;
+}
+
+sva::PTransformd RobogamiTorsoTiltPBVS::torsoRaw() const
+{
+  std::lock_guard<std::mutex> lock(poseMutex_);
+  return torsoRaw_;
+}
+
+sva::PTransformd RobogamiTorsoTiltPBVS::ee() const
+{
+  std::lock_guard<std::mutex> lock(poseMutex_);
+  return ee_;
+}
+
+sva::PTransformd RobogamiTorsoTiltPBVS::eeRaw() const
+{
+  std::lock_guard<std::mutex> lock(poseMutex_);
+  return eeRaw_;
+}
+
 void RobogamiTorsoTiltPBVS::configure(const mc_rtc::Configuration & config)
 {
   // Read in the config
@@ -47,7 +71,10 @@ void RobogamiTorsoTiltPBVS::start(mc_control::fsm::Controller & ctl)
   // Get access to the global torso pose task
   torsoTask_ = static_cast<PBVSRobogamiController &>(ctl).torsoTask();
   // Get the current torso task target, set initial torso pose values
-  torso_ = torsoRaw_ = torsoTask_->target();
+  {
+    std::lock_guard<std::mutex> lock(poseMutex_);
+    torso_ = torsoRaw_ = torsoTask_->target();
+  }
 
   // Tilt-compensation end-effector task
   eeFramePtr_ = &ctl.robot(eeRobot_).frame(eeFrame_);
@@ -62,19 +89,23 @@ void RobogamiTorsoTiltPBVS::start(mc_control::fsm::Controller & ctl)
 
   // Add visual elements to RViz
   ctl.gui()->addElement(
-      {name(), "Frames"}, mc_rtc::gui::Transform("torso", [this]() { return torso_; }),
-      mc_rtc::gui::Transform("torso_raw", [this]() { return torsoRaw_; }),
-      mc_rtc::gui::Transform("ee", [this]() { return ee_; }), mc_rtc::gui::Transform("ee_raw", [this]() { return eeRaw_; }));
+      {name(), "Frames"}, mc_rtc::gui::Transform("torso", [this]() { return torso(); }),
+      mc_rtc::gui::Transform("torso_raw", [this]() { return torsoRaw(); }),
+      mc_rtc::gui::Transform("ee", [this]() { return ee(); }), mc_rtc::gui::Transform("ee_raw", [this]() { return eeRaw(); }));
 
   // End-effector task frame GUI elements
   ctl.gui()->addElement(
       {name(), "Frames"},
       mc_rtc::gui::Transform(
-          "ee_target", [this]() { return ee_.inv() * eeFramePtr_->position(); },
+          "ee_target", [this]() { return ee().inv() * eeFramePtr_->position(); },
           [this](const sva::PTransformd & target)
           {
-            ee_ = eeFramePtr_->position() * target.inv();
-            eeTask_->error(ee_);
+            sva::PTransformd newEE = eeFramePtr_->position() * target.inv();
+            {
+              std::lock_guard<std::mutex> lock(poseMutex_);
+              ee_ = newEE;
+            }
+            eeTask_->error(newEE);
           }),
       mc_rtc::gui::Transform("ee_pose", [this]() { return eeFramePtr_->position(); }));
 
@@ -82,19 +113,19 @@ void RobogamiTorsoTiltPBVS::start(mc_control::fsm::Controller & ctl)
   auto getRPYDeg = [](const sva::PTransformd & t) -> Eigen::Vector3d
   { return mc_rbdyn::rpyFromMat(t.rotation()) * 180.0 / mc_rtc::constants::PI; };
 
-  ctl.logger().addLogEntry(name() + "_torso_filt_rpy", [this, getRPYDeg]() -> Eigen::Vector3d { return getRPYDeg(torso_); });
-  ctl.logger().addLogEntry(name() + "_torso_raw_rpy", [this, getRPYDeg]() -> Eigen::Vector3d { return getRPYDeg(torsoRaw_); });
-  ctl.logger().addLogEntry(name() + "_ee_filt_rpy", [this, getRPYDeg]() -> Eigen::Vector3d { return getRPYDeg(ee_); });
-  ctl.logger().addLogEntry(name() + "_ee_raw_rpy", [this, getRPYDeg]() -> Eigen::Vector3d { return getRPYDeg(eeRaw_); });
+  ctl.logger().addLogEntry(name() + "_torso_filt_rpy", [this, getRPYDeg]() -> Eigen::Vector3d { return getRPYDeg(torso()); });
+  ctl.logger().addLogEntry(name() + "_torso_raw_rpy", [this, getRPYDeg]() -> Eigen::Vector3d { return getRPYDeg(torsoRaw()); });
+  ctl.logger().addLogEntry(name() + "_ee_filt_rpy", [this, getRPYDeg]() -> Eigen::Vector3d { return getRPYDeg(ee()); });
+  ctl.logger().addLogEntry(name() + "_ee_raw_rpy", [this, getRPYDeg]() -> Eigen::Vector3d { return getRPYDeg(eeRaw()); });
 
   // Setup data plot
   if(plotEE_)
   {
     ctl.gui()->addPlot("EE tilt", mc_rtc::gui::plot::X("Time (s)", [this]() { return stateTime_; }),
                         mc_rtc::gui::plot::Y(
-                            "EE Rot X", [this, getRPYDeg]() { return getRPYDeg(ee_)[0]; }, Color::Red),
+                            "EE Rot X", [this, getRPYDeg]() { return getRPYDeg(ee())[0]; }, Color::Red),
                         mc_rtc::gui::plot::Y(
-                            "EE Rot Y", [this, getRPYDeg]() { return getRPYDeg(ee_)[1]; }, Color::Green),
+                            "EE Rot Y", [this, getRPYDeg]() { return getRPYDeg(ee())[1]; }, Color::Green),
                         mc_rtc::gui::plot::Y(
                             "Model EE Rot X", [this, getRPYDeg]() { return getRPYDeg(eeFramePtr_->position())[0]; },
                             Color(1, 0.6, 0.6, 1)),
@@ -107,10 +138,10 @@ void RobogamiTorsoTiltPBVS::start(mc_control::fsm::Controller & ctl)
   {
     ctl.gui()->addPlot("Torso tilt", mc_rtc::gui::plot::X("Time (s)", [this]() { return stateTime_; }),
                         mc_rtc::gui::plot::Y(
-                            "Torso Rot X", [this, getRPYDeg]() { return getRPYDeg(torso_)[0]; },
+                            "Torso Rot X", [this, getRPYDeg]() { return getRPYDeg(torso())[0]; },
                             Color(0.6, 0, 0, 1)),
                         mc_rtc::gui::plot::Y(
-                            "Torso Rot Y", [this, getRPYDeg]() { return getRPYDeg(torso_)[1]; },
+                            "Torso Rot Y", [this, getRPYDeg]() { return getRPYDeg(torso())[1]; },
                             Color(0, 0.5, 0.2, 1)),
                         mc_rtc::gui::plot::Y(
                             "Model Torso Rot X",
@@ -145,11 +176,11 @@ bool RobogamiTorsoTiltPBVS::run(mc_control::fsm::Controller & ctl)
   if(gotTorsoUpdate_)
   {
     sva::PTransformd currentTarget = torsoTask_->target();
-    torsoTask_->target(sva::PTransformd(torso_.rotation(), currentTarget.translation()));
+    torsoTask_->target(sva::PTransformd(torso().rotation(), currentTarget.translation()));
   }
 
   // Update end-efector task error from new Vicon data
-  if(gotEEUpdate_) { eeTask_->error(ee_); }
+  if(gotEEUpdate_) { eeTask_->error(ee()); }
 
   stateTime_ += ctl.solver().dt();
 
@@ -195,26 +226,36 @@ void RobogamiTorsoTiltPBVS::monitorROS()
 
 void RobogamiTorsoTiltPBVS::updateTorso(const geometry_msgs::msg::PoseStamped::SharedPtr msg)
 {
-  torsoRaw_ = sva::PTransformd(
+  sva::PTransformd raw(
       Eigen::Quaterniond(msg->pose.orientation.w, msg->pose.orientation.x, msg->pose.orientation.y,
                          msg->pose.orientation.z)
           .inverse(),
       Eigen::Vector3d(msg->pose.position.x, msg->pose.position.y, msg->pose.position.z));
-  filterTorso_.addSample(torsoRaw_);
-  torso_ = filterTorso_.getMedian();
+  filterTorso_.addSample(raw);
+  sva::PTransformd filtered = filterTorso_.getMedian();
+  {
+    std::lock_guard<std::mutex> lock(poseMutex_);
+    torsoRaw_ = raw;
+    torso_ = filtered;
+  }
   gotTorsoUpdate_ = true;
   lastTorsoMsgTime_ = std::chrono::steady_clock::now();
 }
 
 void RobogamiTorsoTiltPBVS::updateEE(const geometry_msgs::msg::PoseStamped::SharedPtr msg)
 {
-  eeRaw_ = sva::PTransformd(
+  sva::PTransformd raw(
       Eigen::Quaterniond(msg->pose.orientation.w, msg->pose.orientation.x, msg->pose.orientation.y,
                          msg->pose.orientation.z)
           .inverse(),
       Eigen::Vector3d(msg->pose.position.x, msg->pose.position.y, msg->pose.position.z));
-  filterEE_.addSample(eeRaw_);
-  ee_ = filterEE_.getMedian();
+  filterEE_.addSample(raw);
+  sva::PTransformd filtered = filterEE_.getMedian();
+  {
+    std::lock_guard<std::mutex> lock(poseMutex_);
+    eeRaw_ = raw;
+    ee_ = filtered;
+  }
   gotEEUpdate_ = true;
   lastEEMsgTime_ = std::chrono::steady_clock::now();
 }
