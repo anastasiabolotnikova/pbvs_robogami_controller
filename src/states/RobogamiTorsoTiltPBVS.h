@@ -90,6 +90,13 @@ private:
 
   double viconTimeout_ = 0.5;
 
+  // Reject (and warn about) a new Vicon sample whose orientation jumps more than this
+  double viconMaxJumpDeg_ = 30.0;
+
+  // Don't apply a measured tilt correction larger than this many degrees to the QP
+  double eeMaxTiltDeg_ = 90.0;
+  double torsoMaxTiltDeg_ = 45.0;
+
   bool plotTorso_ = false;
   bool plotEE_ = true;
 
@@ -103,6 +110,8 @@ private:
   sva::PTransformd ee() const;
   sva::PTransformd eeRaw() const;
 
+  static double angularJumpDeg(const sva::PTransformd & from, const sva::PTransformd & to);
+
   mc_rtc::NodeHandlePtr node_;
   std::thread rosThread_;
   std::atomic<bool> spinning_{false};
@@ -110,6 +119,7 @@ private:
   std::shared_ptr<mc_tasks::TransformTask> torsoTask_;
   std::shared_ptr<mc_tasks::PositionBasedVisServoTask> eeTask_;
   const mc_rbdyn::RobotFrame * eeFramePtr_ = nullptr;
+  Eigen::Matrix3d torsoMountBaseline_ = Eigen::Matrix3d::Identity();
 
   PTFilter filterTorso_;
   PTFilter filterEE_;

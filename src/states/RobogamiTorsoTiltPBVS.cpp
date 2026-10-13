@@ -28,6 +28,13 @@ sva::PTransformd RobogamiTorsoTiltPBVS::eeRaw() const
   return eeRaw_;
 }
 
+double RobogamiTorsoTiltPBVS::angularJumpDeg(const sva::PTransformd & from, const sva::PTransformd & to)
+{
+  Eigen::Matrix3d relative = from.rotation().transpose() * to.rotation();
+  Eigen::AngleAxisd aa(relative);
+  return aa.angle() * 180.0 / mc_rtc::constants::PI;
+}
+
 void RobogamiTorsoTiltPBVS::configure(const mc_rtc::Configuration & config)
 {
   // Read in the config
@@ -41,6 +48,9 @@ void RobogamiTorsoTiltPBVS::configure(const mc_rtc::Configuration & config)
   config("torsoFilterSize", torsoFilterSize_);
   config("eeFilterSize", eeFilterSize_);
   config("viconTimeout", viconTimeout_);
+  config("viconMaxJumpDeg", viconMaxJumpDeg_);
+  config("eeMaxTiltDeg", eeMaxTiltDeg_);
+  config("torsoMaxTiltDeg", torsoMaxTiltDeg_);
   config("plotTorso", plotTorso_);
   config("plotEE", plotEE_);
 }
@@ -80,6 +90,7 @@ void RobogamiTorsoTiltPBVS::start(mc_control::fsm::Controller & ctl)
     std::lock_guard<std::mutex> lock(poseMutex_);
     torso_ = torsoRaw_ = torsoTask_->target();
   }
+  torsoMountBaseline_ = torsoTask_->target().rotation();
 
   // Tilt-compensation end-effector task
   eeFramePtr_ = &ctl.robot(eeRobot_).frame(eeFrame_);
@@ -180,12 +191,31 @@ bool RobogamiTorsoTiltPBVS::run(mc_control::fsm::Controller & ctl)
   // Update torso pose from new Vicon data
   if(gotTorsoUpdate_)
   {
-    sva::PTransformd currentTarget = torsoTask_->target();
-    torsoTask_->target(sva::PTransformd(torso().rotation(), currentTarget.translation()));
+    double torsoTilt = angularJumpDeg(sva::PTransformd(torsoMountBaseline_), torso());
+    if(torsoTilt > torsoMaxTiltDeg_)
+    {
+      mc_rtc::log::warning(
+          "[{}] Ignoring torso Vicon update: {:.1f}deg tilt from mount baseline exceeds torsoMaxTiltDeg ({:.1f}deg)",
+          name(), torsoTilt, torsoMaxTiltDeg_);
+    }
+    else
+    {
+      sva::PTransformd currentTarget = torsoTask_->target();
+      torsoTask_->target(sva::PTransformd(torso().rotation(), currentTarget.translation()));
+    }
   }
 
-  // Update end-efector task error from new Vicon data
-  if(gotEEUpdate_) { eeTask_->error(ee()); }
+  // Update end-efector task error from new Vicon data, same bound as above
+  if(gotEEUpdate_)
+  {
+    double eeTilt = angularJumpDeg(sva::PTransformd::Identity(), ee());
+    if(eeTilt > eeMaxTiltDeg_)
+    {
+      mc_rtc::log::warning("[{}] Ignoring ee Vicon update: {:.1f}deg tilt exceeds eeMaxTiltDeg ({:.1f}deg)", name(),
+                           eeTilt, eeMaxTiltDeg_);
+    }
+    else { eeTask_->error(ee()); }
+  }
 
   stateTime_ += ctl.solver().dt();
 
@@ -236,6 +266,20 @@ void RobogamiTorsoTiltPBVS::updateTorso(const geometry_msgs::msg::PoseStamped::S
                          msg->pose.orientation.z)
           .inverse(),
       Eigen::Vector3d(msg->pose.position.x, msg->pose.position.y, msg->pose.position.z));
+
+  if(gotTorsoUpdate_)
+  {
+    double jump = angularJumpDeg(torsoRaw(), raw);
+    if(jump > viconMaxJumpDeg_)
+    {
+      mc_rtc::log::warning(
+          "[{}] Rejected torso Vicon sample: {:.1f}deg jump exceeds viconMaxJumpDeg ({:.1f}deg) -- likely a "
+          "tracking glitch",
+          name(), jump, viconMaxJumpDeg_);
+      return;
+    }
+  }
+
   filterTorso_.addSample(raw);
   sva::PTransformd filtered = filterTorso_.getMedian();
   {
@@ -254,6 +298,20 @@ void RobogamiTorsoTiltPBVS::updateEE(const geometry_msgs::msg::PoseStamped::Shar
                          msg->pose.orientation.z)
           .inverse(),
       Eigen::Vector3d(msg->pose.position.x, msg->pose.position.y, msg->pose.position.z));
+
+  if(gotEEUpdate_)
+  {
+    double jump = angularJumpDeg(eeRaw(), raw);
+    if(jump > viconMaxJumpDeg_)
+    {
+      mc_rtc::log::warning(
+          "[{}] Rejected ee Vicon sample: {:.1f}deg jump exceeds viconMaxJumpDeg ({:.1f}deg) -- likely a tracking "
+          "glitch",
+          name(), jump, viconMaxJumpDeg_);
+      return;
+    }
+  }
+
   filterEE_.addSample(raw);
   sva::PTransformd filtered = filterEE_.getMedian();
   {

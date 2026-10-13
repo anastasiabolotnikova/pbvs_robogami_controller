@@ -83,6 +83,9 @@ states:
     torsoFilterSize: 3
     eeFilterSize: 3
     viconTimeout: 0.5 # vicon connection loss safety
+    viconMaxJumpDeg: 30.0 # vicon tracking glitch safety
+    eeMaxTiltDeg: 90.0 # don't correct an implausibly large measured ee tilt
+    torsoMaxTiltDeg: 45.0 # same, for torso relative to its mount baseline
     plotTorso: true
     plotEE: true
 
