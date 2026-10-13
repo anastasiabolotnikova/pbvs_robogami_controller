@@ -118,6 +118,19 @@ void PBVSRobogamiController::reset(const mc_control::ControllerResetData & reset
   }
   torsoTask_->target(robots().robot("torso").posW());
 
+  // GUI button for safety freeze feature
+  gui()->addElement(
+      {"Safety"},
+      mc_rtc::gui::Checkbox(
+          "FREEZE (hold current position)", [this]() { return frozen_.load(); },
+          [this]()
+          {
+            frozen_ = !frozen_;
+            mc_rtc::log::warning("[PBVSRobogamiController] {}", frozen_.load()
+                                                                     ? "FROZEN -- holding current position"
+                                                                     : "Unfrozen -- resuming normal operation");
+          }));
+
   auto placeOnTop = [this](const std::string & bottom, const std::string & top)
   {
     auto & bottomRobot = robots().robot(bottom);

@@ -86,6 +86,7 @@ states:
     viconMaxJumpDeg: 30.0 # vicon tracking glitch safety
     eeMaxTiltDeg: 90.0 # don't correct an implausibly large measured ee tilt
     torsoMaxTiltDeg: 45.0 # same, for torso relative to its mount baseline
+    eeRampDuration: 1.0 # gradually increase eeTask_'s weight after adding it to the solver
     plotTorso: true
     plotEE: true
 

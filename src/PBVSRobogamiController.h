@@ -6,6 +6,7 @@
 
 #include "api.h"
 
+#include <atomic>
 #include <string>
 #include <vector>
 
@@ -20,9 +21,14 @@ struct PBVSRobogamiController_DLLAPI PBVSRobogamiController : public mc_control:
   /** Controller-wide task for torso's pose */
   std::shared_ptr<mc_tasks::TransformTask> torsoTask() const { return torsoTask_; }
 
+  // GUI activated safety freeze state
+  bool frozen() const { return frozen_.load(); }
+
 private:
   /** Names of the robogami modules, in chain order: {"robogami_1", ..., "robogami_<numModules>"} */
   std::vector<std::string> moduleNames_;
 
   std::shared_ptr<mc_tasks::TransformTask> torsoTask_;
+
+  std::atomic<bool> frozen_{false};
 };

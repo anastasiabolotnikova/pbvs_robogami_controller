@@ -51,6 +51,7 @@ void RobogamiTorsoTiltPBVS::configure(const mc_rtc::Configuration & config)
   config("viconMaxJumpDeg", viconMaxJumpDeg_);
   config("eeMaxTiltDeg", eeMaxTiltDeg_);
   config("torsoMaxTiltDeg", torsoMaxTiltDeg_);
+  config("eeRampDuration", eeRampDuration_);
   config("plotTorso", plotTorso_);
   config("plotEE", plotEE_);
 }
@@ -188,8 +189,15 @@ bool RobogamiTorsoTiltPBVS::run(mc_control::fsm::Controller & ctl)
     return true;
   }
 
+  // Gradually increase eeTask wight
+  double rampFraction = eeRampDuration_ > 0 ? std::min(1.0, stateTime_ / eeRampDuration_) : 1.0;
+  eeTask_->weight(rampFraction * eeWeight_);
+
+  // Freeze if asked to do so
+  bool frozen = static_cast<PBVSRobogamiController &>(ctl).frozen();
+
   // Update torso pose from new Vicon data
-  if(gotTorsoUpdate_)
+  if(gotTorsoUpdate_ && !frozen)
   {
     double torsoTilt = angularJumpDeg(sva::PTransformd(torsoMountBaseline_), torso());
     if(torsoTilt > torsoMaxTiltDeg_)
@@ -206,7 +214,7 @@ bool RobogamiTorsoTiltPBVS::run(mc_control::fsm::Controller & ctl)
   }
 
   // Update end-efector task error from new Vicon data, same bound as above
-  if(gotEEUpdate_)
+  if(gotEEUpdate_ && !frozen)
   {
     double eeTilt = angularJumpDeg(sva::PTransformd::Identity(), ee());
     if(eeTilt > eeMaxTiltDeg_)

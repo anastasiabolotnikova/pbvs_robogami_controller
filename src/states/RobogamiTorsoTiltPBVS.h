@@ -97,6 +97,8 @@ private:
   double eeMaxTiltDeg_ = 90.0;
   double torsoMaxTiltDeg_ = 45.0;
 
+  double eeRampDuration_ = 1.0;
+
   bool plotTorso_ = false;
   bool plotEE_ = true;
 
