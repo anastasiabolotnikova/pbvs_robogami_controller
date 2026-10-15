@@ -2,9 +2,17 @@
 Robogami torso-tilt compensation
 ================
 
-A limb composed of robogami modules is attached to a human's torso, and its
-top module holds a cup so that liquid in it does not spill while the person moves their
-torso. Torso and end-effector poses are measured by a Vicon system and are used as a feedback in mc_rtc controller. In RViz, the human torso is represented by a simplified geometry, a `box`.
+![PBVSRobogamiController demo](doc/doc_cntrl.gif)
+
+A limb composed of robogami modules is attached to a human's torso, and its top module holds a cup so that liquid in it does not spill while the person moves their torso. Torso and end-effector poses are measured by a Vicon system and are used as a feedback in mc_rtc controller.
+
+## Requirements
+
+Clone `torso_description` ROS package into `catkin_data_ws/src/mc_rtc_data/` and rebuild ROS workspace
+
+```
+git clone https://github.com/anastasiabolotnikova/torso_description.git
+```
 
 ## Clone
 

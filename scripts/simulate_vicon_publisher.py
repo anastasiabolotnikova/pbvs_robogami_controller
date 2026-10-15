@@ -117,13 +117,15 @@ def main():
     parser.add_argument('--base-topic', default='/third_arm_1/vicon/base')
     parser.add_argument('--ee-topic', default='/third_arm_1/vicon/ee')
     parser.add_argument('--hz', type=float, default=100.0)
-    parser.add_argument('--tilt-amplitude-deg', type=float, default=15.0,
+    parser.add_argument('--tilt-amplitude-deg', type=float, default=40.0,
                         help='Peak torso roll amplitude (pitch follows at half that)')
     parser.add_argument('--tilt-period-s', type=float, default=4.0)
-    parser.add_argument('--torso-baseline-rpy', type=float, nargs=3, default=[0.0, math.pi / 2.0, 0.0],
+    parser.add_argument('--torso-baseline-rpy', type=float, nargs=3, default=[0.0, 0.0, 0.0],
                         metavar=('ROLL', 'PITCH', 'YAW'),
                         help='Standing-forward mount orientation [rad] the sway is applied on top '
-                             'of; keep in sync with PBVSRobogamiController.in.yaml\'s torsoInitialRPY')
+                             'of; keep in sync with PBVSRobogamiController.in.yaml\'s torsoInitialRPY '
+                             '(0 here since torso_description\'s "torso" frame is aligned with '
+                             'robot_map by construction')
     parser.add_argument('--noise-mm', type=float, default=2.0,
                         help='Gaussian position jitter std-dev, simulating marker noise')
     parser.add_argument('--rot-noise-deg', type=float, default=1.0,

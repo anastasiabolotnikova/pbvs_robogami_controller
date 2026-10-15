@@ -23,11 +23,32 @@ numModules: 3
 # Human torso representation
 robots:
   torso:
-    module: object/box
+    module: [object, "@TORSO_DESCRIPTION_PATH@", torso]
+
+  # Cup model
+  cup:
+    visual:
+      name: cup
+      origin:
+        translation: [0.05, 0, 0]
+        rotation: [0, 0, 0]
+      material:
+        color:
+          r: 0.0
+          g: 0.0
+          b: 0.25
+          a: 0.5
+      geometry:
+        cylinder:
+          radius: 0.04
+          length: 0.10
+      inertia:
+        mass: 0.2
+      fixed: false
 
 # Torso's initial pose
 # Tune to match the real Vicon world-frame calibration
-torsoInitialRPY: [0.0, 1.57, 0.0]
+torsoInitialRPY: [0.0, 0.0, 0.0]
 torsoInitialPosition: [0.0, 0.0, 0.0]
 
 # Torso positioning task

@@ -53,7 +53,7 @@ PBVSRobogamiController::PBVSRobogamiController(mc_rbdyn::RobotModulePtr rm,
   }
 
   // Attach the modules together: torso -> robogami_1 -> ... -> robogami_<numModules>
-  mc_control::Contact torsoToFirstModule("torso", moduleNames_.front(), "Top", "Base");
+  mc_control::Contact torsoToFirstModule("torso", moduleNames_.front(), "Front", "Base");
   std::vector<mc_control::Contact> moduleChainContacts;
   for(size_t i = 0; i + 1 < moduleNames_.size(); ++i)
   {
@@ -94,6 +94,11 @@ PBVSRobogamiController::PBVSRobogamiController(mc_rbdyn::RobotModulePtr rm,
 
 bool PBVSRobogamiController::run()
 {
+  // Attach the cup to the last robogami module's endEffector
+  if(hasRobot("cup") && !moduleNames_.empty())
+  {
+    robots().robot("cup").posW(robots().robot(moduleNames_.back()).frame("endEffector").position());
+  }
   return mc_control::fsm::Controller::run();
 }
 
@@ -109,7 +114,7 @@ void PBVSRobogamiController::reset(const mc_control::ControllerResetData & reset
   {
     double torsoStiffness = config()("torsoStiffness", 3.0);
     double torsoWeight = config()("torsoWeight", 100.0);
-    torsoTask_ = std::make_shared<mc_tasks::TransformTask>(robots().robot("torso").frame("box"), torsoStiffness,
+    torsoTask_ = std::make_shared<mc_tasks::TransformTask>(robots().robot("torso").frame("torso"), torsoStiffness,
                                                             torsoWeight);
     double torsoPositionWeight = config()("torsoPositionWeight", 0.1);
     torsoTask_->dimWeight((Eigen::Vector6d() << 1, 1, 1, torsoPositionWeight, torsoPositionWeight, torsoPositionWeight)
@@ -131,19 +136,20 @@ void PBVSRobogamiController::reset(const mc_control::ControllerResetData & reset
                                                                      : "Unfrozen -- resuming normal operation");
           }));
 
-  auto placeOnTop = [this](const std::string & bottom, const std::string & top)
+  auto placeOnTop = [this](const std::string & bottom, const std::string & bottomSurface, const std::string & top,
+                           const std::string & topSurface)
   {
     auto & bottomRobot = robots().robot(bottom);
     auto & topRobot = robots().robot(top);
-    sva::PTransformd X_0_s1 = bottomRobot.surface("Top").X_0_s(bottomRobot);
-    sva::PTransformd X_s2_b = topRobot.surface("Base").X_b_s().inv();
-    sva::PTransformd X_b_r2 = topRobot.X_b1_b2(topRobot.surface("Base").bodyName(), "base");
+    sva::PTransformd X_0_s1 = bottomRobot.surface(bottomSurface).X_0_s(bottomRobot);
+    sva::PTransformd X_s2_b = topRobot.surface(topSurface).X_b_s().inv();
+    sva::PTransformd X_b_r2 = topRobot.X_b1_b2(topRobot.surface(topSurface).bodyName(), "base");
     topRobot.posW(X_b_r2 * X_s2_b * X_0_s1);
   };
-  // Position first module on top of the torso
-  placeOnTop("torso", moduleNames_.front());
+  // Position first module on the torso's Front surface
+  placeOnTop("torso", "Front", moduleNames_.front(), "Base");
   // Position each robogami Base surface on the previous one's Top surface
-  for(size_t i = 0; i + 1 < moduleNames_.size(); ++i) { placeOnTop(moduleNames_[i], moduleNames_[i + 1]); }
+  for(size_t i = 0; i + 1 < moduleNames_.size(); ++i) { placeOnTop(moduleNames_[i], "Top", moduleNames_[i + 1], "Base"); }
 
   mc_control::fsm::Controller::reset(reset_data);
 
