@@ -30,15 +30,14 @@ sudo make install
 ```
 
 ## Configure
-Modify the mc_rtc configuration file `$INSTALL_PREFIX/etc/mc_rtc.yaml` so that it enables
-the newly installed PBVSRobogamiController. The `MainRobot` module here is just the
-dummy placeholder described above -- it isn't `torso`, and nothing about it needs to
-change if you swap it for something else:
+Modify the mc_rtc configuration file `$INSTALL_PREFIX/etc/mc_rtc.yaml` (or, if you have one,
+`$HOME/.config/mc_rtc/mc_rtc.yaml`, which takes priority) so that it uses the human torso as the
+main robot and enables the newly installed PBVSRobogamiController:
 ```
-# Dummy placeholder main robot -- see README; the actual torso is "torso", a
-# controller-local robot, not mc_rtc's MainRobot
+# What robot is being controlled -- substitute the real resolved path, e.g. via
+# `ros2 pkg prefix torso_description`, in place of <path>
 MainRobot:
-  module: object/box
+  module: [object, "<path>/share/torso_description", torso]
 # Enabled controllers
 Enabled: [PBVSRobogamiController]
 ```

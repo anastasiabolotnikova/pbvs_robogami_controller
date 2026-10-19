@@ -19,8 +19,14 @@ PBVSRobogamiController::PBVSRobogamiController(mc_rbdyn::RobotModulePtr rm,
     mc_rtc::log::error_and_throw("PBVSRobogamiController: numModules must be >= 1, got {}", numModules);
   }
 
-  // Loading requested number of robogami modules and config
-  auto robogamiModule = mc_rbdyn::RobotLoader::get_robot_module("robogami");
+  // Loading requested number of robogami modules
+  auto moduleVariant = [numModules](int i) -> std::string
+  {
+    if(numModules == 1 || i == 1) { return "robogami_big"; }
+    if(i == numModules) { return "robogami_small"; }
+    return "robogami_medium";
+  };
+  std::map<std::string, mc_rbdyn::RobotModulePtr> robogamiModules;
   auto moduleKinematicsDamper = config("moduleKinematicsDamper", std::array<double, 3>{0.1, 0.01, 0.5});
   double modulePostureStiffness = config("modulePostureStiffness", 1.0);
   double modulePostureWeight = config("modulePostureWeight", 10.0);
@@ -29,6 +35,9 @@ PBVSRobogamiController::PBVSRobogamiController(mc_rbdyn::RobotModulePtr rm,
     // Load robot module and setup its name
     std::string name = "robogami_" + std::to_string(i);
     moduleNames_.push_back(name);
+    std::string variant = moduleVariant(i);
+    auto & robogamiModule = robogamiModules[variant];
+    if(!robogamiModule) { robogamiModule = mc_rbdyn::RobotLoader::get_robot_module(variant); }
     loadRobot(robogamiModule, name);
 
     // Robogami joint limits

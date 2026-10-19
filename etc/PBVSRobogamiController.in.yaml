@@ -20,12 +20,10 @@ VerboseStateFactory: false
 # Number of robogami modules
 numModules: 3
 
-# Human torso representation
-robots:
-  torso:
-    module: [object, "@TORSO_DESCRIPTION_PATH@", torso]
+MainRobot:
+  name: torso
 
-  # Cup model
+robots:
   cup:
     visual:
       name: cup
