@@ -160,7 +160,10 @@ void PBVSRobogamiController::reset(const mc_control::ControllerResetData & reset
   // Position each robogami Base surface on the previous one's Top surface
   for(size_t i = 0; i + 1 < moduleNames_.size(); ++i) { placeOnTop(moduleNames_[i], "Top", moduleNames_[i + 1], "Base"); }
 
-  mc_control::fsm::Controller::reset(reset_data);
+  // Base reset after placement: the contacts take the modules' relative poses from here. It resets the
+  // main robot (torso) to the given configuration, so pass the one placed above.
+  mc_control::fsm::Controller::reset({robot().mbc().q});
+
 
   // Set low posture task weights for every robogami's passive DoFs
   std::map<std::string, double> jointWeights = config()("moduleJointWeights", std::map<std::string, double>{});
