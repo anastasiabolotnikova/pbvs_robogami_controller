@@ -1,6 +1,7 @@
 #include "PBVSRobogamiController.h"
 
 #include <mc_control/Contact.h>
+#include <mc_rbdyn/GripperSurface.h>
 #include <mc_rbdyn/RobotLoader.h>
 #include <mc_rbdyn/rpy_utils.h>
 #include <mc_rtc/constants.h>
@@ -30,6 +31,15 @@ PBVSRobogamiController::PBVSRobogamiController(mc_rbdyn::RobotModulePtr rm,
   auto moduleKinematicsDamper = config("moduleKinematicsDamper", std::array<double, 3>{0.1, 0.01, 0.5});
   double modulePostureStiffness = config("modulePostureStiffness", 1.0);
   double modulePostureWeight = config("modulePostureWeight", 10.0);
+  // Torque limits (see etc/PBVSRobogamiController.in.yaml, "dynamics")
+  mc_rtc::Configuration dynamicsConfig = config("dynamics", mc_rtc::Configuration{});
+  bool torqueLimits = dynamicsConfig("enabled", false);
+  double rigidRadius = dynamicsConfig("rigidSurfaceRadius", 0.01);
+  if(torqueLimits)
+  {
+    // The torso to first module contact takes its force model from the torso's surface
+    makeSurfaceRigid(robots().robot("torso"), "Front", rigidRadius);
+  }
   for(int i = 1; i <= numModules; ++i)
   {
     // Load robot module and setup its name
@@ -40,9 +50,21 @@ PBVSRobogamiController::PBVSRobogamiController(mc_rbdyn::RobotModulePtr rm,
     if(!robogamiModule) { robogamiModule = mc_rbdyn::RobotLoader::get_robot_module(variant); }
     loadRobot(robogamiModule, name);
 
-    // Robogami joint limits
-    constraints_.push_back(std::make_shared<mc_solver::KinematicsConstraint>(
-        robots(), robots().robotIndex(name), dt, moduleKinematicsDamper));
+    // Robogami joint limits, and with torque limits also motor torque limits
+    if(torqueLimits)
+    {
+      for(const auto & surface : dynamicsConfig("rigidSurfaces", std::vector<std::string>{"Base", "Top", "Leg2", "Leg3",
+                                                                                           "TopLeg2", "TopLeg3"}))
+      {
+        makeSurfaceRigid(robots().robot(name), surface, rigidRadius);
+      }
+      constraints_.push_back(moduleDynamics(name, dynamicsConfig));
+    }
+    else
+    {
+      constraints_.push_back(std::make_shared<mc_solver::KinematicsConstraint>(
+          robots(), robots().robotIndex(name), dt, moduleKinematicsDamper));
+    }
     solver().addConstraintSet(*constraints_.back());
 
     // Min and max distance constraints
@@ -98,7 +120,109 @@ PBVSRobogamiController::PBVSRobogamiController(mc_rbdyn::RobotModulePtr rm,
   // Exclude torso to base robogami contact from the list of position-type contact constaints
   positionContactConstraint->contactConstr()->addVirtualContact(contactId(torsoToFirstModule));
 
+  if(torqueLimits)
+  {
+    for(const auto & m : motorTorques_)
+    {
+      logger().addLogEntry("torque_" + m.module + "_" + m.joint,
+                           [this, &m]() { return robots().robot(m.module).mbc().jointTorque[m.jointIndex][0]; });
+      logger().addLogEntry("torqueStallRatio_" + m.module + "_" + m.joint,
+                           [this, &m]()
+                           { return std::abs(robots().robot(m.module).mbc().jointTorque[m.jointIndex][0]) / m.stall; });
+    }
+    gui()->addElement({"Robogami", "Torque"},
+                      mc_rtc::gui::Label("Largest motor torque [% of stall]",
+                                         [this]()
+                                         {
+                                           double r = 0.0;
+                                           std::string which;
+                                           for(const auto & m : motorTorques_)
+                                           {
+                                             double ri = std::abs(robots().robot(m.module).mbc().jointTorque[m.jointIndex][0])
+                                                         / m.stall;
+                                             if(ri > r)
+                                             {
+                                               r = ri;
+                                               which = m.module + "/" + m.joint;
+                                             }
+                                           }
+                                           return fmt::format("{:.1f} ({})", 100.0 * r, which);
+                                         }));
+  }
+  else
+  {
+    mc_rtc::log::info("PBVSRobogamiController: torque limits disabled (dynamics/enabled is false)");
+  }
+
   mc_rtc::log::success("PBVSRobogamiController init done ({} module(s))", numModules);
+}
+
+void PBVSRobogamiController::makeSurfaceRigid(mc_rbdyn::Robot & robot, const std::string & surface, double radius)
+{
+  // The descriptions' single-point planar surfaces can only push. A gripper surface (bilateral contact) with three
+  // points around the origin, each with two opposite friction cones, transmits a full wrench, as needed for the
+  // connections that are rigid in the model (closed leg chains, torso mounting, module stacking).
+  if(!robot.hasSurface(surface))
+  {
+    mc_rtc::log::warning("PBVSRobogamiController: no surface {} on {} to make rigid", surface, robot.name());
+    return;
+  }
+  const auto & old = robot.surface(surface);
+  std::vector<sva::PTransformd> points;
+  // Equilateral triangle on a circle of the given radius: the shortest lever arm is radius / 2
+  for(double a : {mc_rtc::constants::PI / 2.0, mc_rtc::constants::PI * 7.0 / 6.0, mc_rtc::constants::PI * 11.0 / 6.0})
+  {
+    Eigen::Vector3d p(radius * std::cos(a), radius * std::sin(a), 0.0);
+    points.emplace_back(Eigen::Matrix3d::Identity(), p);
+    points.emplace_back(sva::RotX(mc_rtc::constants::PI), p);
+  }
+  robot.addSurface(std::make_shared<mc_rbdyn::GripperSurface>(surface, old.bodyName(), old.X_b_s(), old.materialName(),
+                                                              points, sva::PTransformd::Identity(), 0.0),
+                   false);
+}
+
+std::shared_ptr<mc_solver::DynamicsConstraint> PBVSRobogamiController::moduleDynamics(
+    const std::string & module,
+    const mc_rtc::Configuration & config)
+{
+  auto & robot = robots().robot(module);
+  auto motors = config("motors", std::vector<std::string>{"l1", "l2", "l3"});
+  double fraction = config("stallTorqueFraction", 0.5);
+  double passiveTorque = config("passiveTorqueLimit", 0.0);
+  if(fraction <= 0.0 || fraction > 1.0)
+  {
+    mc_rtc::log::error_and_throw("PBVSRobogamiController: dynamics/stallTorqueFraction must be in (0, 1], got {}",
+                                 fraction);
+  }
+  // Torque bounds as read from the URDF (motor effort = stall torque); the floating base keeps its zero bounds
+  auto & tl = robot.tl();
+  auto & tu = robot.tu();
+  std::vector<bool> isMotor(robot.mb().nrJoints(), false);
+  for(const auto & j : motors)
+  {
+    auto i = robot.jointIndexByName(j);
+    isMotor[i] = true;
+    double stall = tu[i][0];
+    motorTorques_.push_back({module, j, i, stall});
+    tl[i][0] = -fraction * stall;
+    tu[i][0] = fraction * stall;
+    mc_rtc::log::info("PBVSRobogamiController: {} {} torque limited to {:.3f} Nm ({:.0f}% of {:.2f} Nm stall)", module, j,
+                      tu[i][0], fraction * 100.0, stall);
+  }
+  // Passive joints are not actuated (passiveTorqueLimit, default 0)
+  for(int i = 1; i < robot.mb().nrJoints(); ++i)
+  {
+    if(isMotor[i] || robot.mb().joint(i).dof() == 0) { continue; }
+    for(size_t k = 0; k < tl[i].size(); ++k)
+    {
+      tl[i][k] = -passiveTorque;
+      tu[i][k] = passiveTorque;
+    }
+  }
+  auto damper = config("damper", std::array<double, 3>{0.1, 0.01, 0.5});
+  double velocityPercent = config("velocityPercent", 0.5);
+  return std::make_shared<mc_solver::DynamicsConstraint>(robots(), robot.robotIndex(), solver().dt(), damper,
+                                                         velocityPercent);
 }
 
 bool PBVSRobogamiController::run()

@@ -15,6 +15,7 @@ if(NOT TARGET mc_rtc::mc_control)
 endif()
 
 find_description_package(torso_description)
+find_description_package(cup_description)
 
 add_subdirectory(src)
 

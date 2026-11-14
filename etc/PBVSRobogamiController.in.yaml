@@ -24,25 +24,9 @@ MainRobot:
   name: torso
 
 robots:
+  # Cup carried at the end-effector (cup_description: cylinder r 0.04 m, h 0.10 m, 0.2 kg, 0.05 m along x)
   cup:
-    visual:
-      name: cup
-      origin:
-        translation: [0.05, 0, 0]
-        rotation: [0, 0, 0]
-      material:
-        color:
-          r: 0.0
-          g: 0.0
-          b: 0.25
-          a: 0.5
-      geometry:
-        cylinder:
-          radius: 0.04
-          length: 0.10
-      inertia:
-        mass: 0.2
-      fixed: false
+    module: [object, "@CUP_DESCRIPTION_PATH@", cup]
 
 # Torso's initial pose
 # Tune to match the real Vicon world-frame calibration
@@ -60,6 +44,29 @@ constraints:
 
 # Per-module kinematics constraint damper
 moduleKinematicsDamper: [0.1, 0.01, 0.5]
+
+# Motor torque limits. false: kinematics constraint per module (joint position and velocity limits, above damper).
+# true: dynamics constraint per module instead (joint position, velocity and torque limits):
+# - motor torques (motors) limited to stallTorqueFraction of each module's URDF effort, which is the motor stall
+#   torque (big 1.9, medium 1.4, small 0.92 Nm); servos overheat when held near stall, so use a continuous-duty
+#   fraction;
+# - passive joints not actuated (passiveTorqueLimit, Nm, 0 = not actuated): the load goes through the closed leg
+#   chains;
+# - the descriptions' contact surfaces are single points that can only push, so rigidSurfaces of every module, and
+#   the torso's Front, are replaced at start by surfaces that transmit a full wrench (three points on a circle of
+#   rigidSurfaceRadius around the origin, each with two opposite friction cones). This makes the QP slower;
+# - the torque split is not unique (the QP has no torque objective): the constraint guarantees that a split within
+#   the limits exists; the logged torques (torque_<module>_<motor>, torqueStallRatio_<module>_<motor>) are one such
+#   split. The torso stays kinematic.
+dynamics:
+  enabled: true
+  motors: [l1, l2, l3]
+  stallTorqueFraction: 0.5 # 50% of stall torque
+  passiveTorqueLimit: 0.0 # Nm
+  rigidSurfaces: [Base, Top, Leg2, Leg3, TopLeg2, TopLeg3]
+  rigidSurfaceRadius: 0.01 # m (shortest lever arm: radius / 2)
+  damper: [0.1, 0.01, 0.5]
+  velocityPercent: 0.5
 
 # Per-module default posture task
 modulePostureStiffness: 0.5
