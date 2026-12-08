@@ -245,8 +245,8 @@ void PBVSRobogamiController::reset(const mc_control::ControllerResetData & reset
   // Controller-wide torso pose task
   if(!torsoTask_)
   {
-    double torsoStiffness = config()("torsoStiffness", 3.0);
-    double torsoWeight = config()("torsoWeight", 100.0);
+    double torsoStiffness = config()("torsoStiffness", 1000.0);
+    double torsoWeight = config()("torsoWeight", 10000.0);
     torsoTask_ = std::make_shared<mc_tasks::TransformTask>(robots().robot("torso").frame("torso"), torsoStiffness,
                                                             torsoWeight);
     double torsoPositionWeight = config()("torsoPositionWeight", 0.1);

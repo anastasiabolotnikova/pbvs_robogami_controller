@@ -82,7 +82,7 @@ private:
   std::string rosTopicEE_;
   double rosRate_ = 100.0;
 
-  double eeStiffness_ = 3.0;
+  double eeStiffness_ = 30.0;
   double eeWeight_ = 300.0;
 
   int torsoFilterSize_ = 3;
@@ -113,6 +113,8 @@ private:
   sva::PTransformd eeRaw() const;
 
   static double angularJumpDeg(const sva::PTransformd & from, const sva::PTransformd & to);
+  /** Angle between the z axis of the pose and the z axis of its reference frame (deg); ignores rotation about z. */
+  static double tiltDeg(const sva::PTransformd & pose);
 
   mc_rtc::NodeHandlePtr node_;
   std::thread rosThread_;

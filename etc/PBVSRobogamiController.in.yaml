@@ -33,9 +33,14 @@ robots:
 torsoInitialRPY: [0.0, 0.0, 0.0]
 torsoInitialPosition: [0.0, 0.0, 0.0]
 
-# Torso positioning task
-torsoStiffness: 3.0
-torsoWeight: 100
+# Torso positioning task: makes the torso of the model follow the measured (Vicon) torso.
+# Stiff and heavy on purpose: the real torso is not ours to control, so the model has to be where the measurement
+# says. With the former values (stiffness 3, weight 100) the model torso lagged the real one by 16-30 deg during a
+# sway (half the amplitude and 0.9 s late at a 4 s period) and the arm compensated the wrong motion.
+# Checked in simulation only (1 deg marker noise): the stiff task also passes marker noise on to the motors; lower
+# the stiffness if the motors chatter on hardware.
+torsoStiffness: 1000.0
+torsoWeight: 10000
 torsoPositionWeight: 0.1
 
 # Prepare to setup contact constraints
@@ -104,7 +109,7 @@ states:
     rosTopic: /third_arm_1/vicon/base
     rosTopicEE: /third_arm_1/vicon/ee
     rosRate: 100.0 # fps
-    eeStiffness: 3.0
+    eeStiffness: 30.0 # was 3: in simulation 30 halves the tilt error at a fast sway, 100 adds chatter for little gain
     eeWeight: 100.0
     torsoFilterSize: 3
     eeFilterSize: 3

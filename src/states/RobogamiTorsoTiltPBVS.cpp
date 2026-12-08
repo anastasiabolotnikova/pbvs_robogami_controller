@@ -2,6 +2,9 @@
 
 #include "../PBVSRobogamiController.h"
 
+#include <algorithm>
+#include <cmath>
+
 using Color = mc_rtc::gui::Color;
 
 sva::PTransformd RobogamiTorsoTiltPBVS::torso() const
@@ -33,6 +36,13 @@ double RobogamiTorsoTiltPBVS::angularJumpDeg(const sva::PTransformd & from, cons
   Eigen::Matrix3d relative = from.rotation().transpose() * to.rotation();
   Eigen::AngleAxisd aa(relative);
   return aa.angle() * 180.0 / mc_rtc::constants::PI;
+}
+
+double RobogamiTorsoTiltPBVS::tiltDeg(const sva::PTransformd & pose)
+{
+  // R(2,2) is the cosine of the angle between the two z axes, for R and its transpose alike
+  double c = std::max(-1.0, std::min(1.0, pose.rotation()(2, 2)));
+  return std::acos(c) * 180.0 / mc_rtc::constants::PI;
 }
 
 void RobogamiTorsoTiltPBVS::configure(const mc_rtc::Configuration & config)
@@ -213,10 +223,11 @@ bool RobogamiTorsoTiltPBVS::run(mc_control::fsm::Controller & ctl)
     }
   }
 
-  // Update end-efector task error from new Vicon data, same bound as above
+  // Update end-efector task error from new Vicon data. Only the tilt is bounded: the levelling task leaves the
+  // rotation about the vertical free, so a bound on the full rotation would reject valid updates.
   if(gotEEUpdate_ && !frozen)
   {
-    double eeTilt = angularJumpDeg(sva::PTransformd::Identity(), ee());
+    double eeTilt = tiltDeg(ee());
     if(eeTilt > eeMaxTiltDeg_)
     {
       mc_rtc::log::warning("[{}] Ignoring ee Vicon update: {:.1f}deg tilt exceeds eeMaxTiltDeg ({:.1f}deg)", name(),
