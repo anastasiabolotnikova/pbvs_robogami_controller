@@ -124,7 +124,7 @@ def main():
                         metavar=('ROLL', 'PITCH', 'YAW'),
                         help='Standing-forward mount orientation [rad] the sway is applied on top '
                              'of; keep in sync with PBVSRobogamiController.in.yaml\'s torsoInitialRPY '
-                             '(0 here since torso_description\'s "torso" frame is aligned with '
+                             '(0 here since person_description\'s "torso" frame is aligned with '
                              'robot_map by construction')
     parser.add_argument('--noise-mm', type=float, default=2.0,
                         help='Gaussian position jitter std-dev, simulating marker noise')

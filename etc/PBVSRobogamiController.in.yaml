@@ -20,11 +20,8 @@ VerboseStateFactory: false
 # Number of robogami modules
 numModules: 3
 
-MainRobot:
-  name: torso
-
 robots:
-  # Cup carried at the end-effector (cup_description: cylinder r 0.04 m, h 0.10 m, 0.2 kg, 0.05 m along x)
+  # Cup carried at the end-effector (description/: cylinder r 0.04 m, h 0.10 m, 0.2 kg, 0.05 m along x)
   cup:
     module: [object, "@CUP_DESCRIPTION_PATH@", cup]
 

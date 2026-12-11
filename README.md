@@ -8,14 +8,15 @@ A limb composed of robogami modules is attached to a human's torso, and its top 
 
 ## Requirements
 
-Clone `torso_description` ROS package into `catkin_data_ws/src/mc_rtc_data/` and rebuild ROS workspace
+Clone the `person_description` ROS package into `catkin_data_ws/src/` and rebuild the ROS workspace (the robogami
+superbuild does this)
 
 ```
-git clone https://github.com/anastasiabolotnikova/torso_description.git
+git clone https://github.com/anastasiabolotnikova/person_description.git
 ```
 
-The cup held at the end-effector comes from the `cup_description` ROS package, which must also be in
-`catkin_data_ws/src/mc_rtc_data/` and built.
+The cup held at the end-effector is described in this repository (`description/`: a cylinder, used from the source
+tree).
 
 ## Clone
 
@@ -38,9 +39,9 @@ Modify the mc_rtc configuration file `$INSTALL_PREFIX/etc/mc_rtc.yaml` (or, if y
 main robot and enables the newly installed PBVSRobogamiController:
 ```
 # What robot is being controlled -- substitute the real resolved path, e.g. via
-# `ros2 pkg prefix torso_description`, in place of <path>
+# `ros2 pkg prefix person_description`, in place of <path>
 MainRobot:
-  module: [object, "<path>/share/torso_description", torso]
+  module: [object, "<path>/share/person_description", male_torso]
 # Enabled controllers
 Enabled: [PBVSRobogamiController]
 ```

@@ -14,8 +14,9 @@ if(NOT TARGET mc_rtc::mc_control)
   find_package(mc_rtc REQUIRED)
 endif()
 
-find_description_package(torso_description)
-find_description_package(cup_description)
+find_description_package(person_description)
+# The cup carried at the end-effector is described in this repository (description/)
+set(CUP_DESCRIPTION_PATH "${CMAKE_CURRENT_SOURCE_DIR}/description")
 
 add_subdirectory(src)
 

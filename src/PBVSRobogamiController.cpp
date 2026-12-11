@@ -38,7 +38,7 @@ PBVSRobogamiController::PBVSRobogamiController(mc_rbdyn::RobotModulePtr rm,
   if(torqueLimits)
   {
     // The torso to first module contact takes its force model from the torso's surface
-    makeSurfaceRigid(robots().robot("torso"), "Front", rigidRadius);
+    makeSurfaceRigid(robot(), "Front", rigidRadius);
   }
   for(int i = 1; i <= numModules; ++i)
   {
@@ -84,7 +84,7 @@ PBVSRobogamiController::PBVSRobogamiController(mc_rbdyn::RobotModulePtr rm,
   }
 
   // Attach the modules together: torso -> robogami_1 -> ... -> robogami_<numModules>
-  mc_control::Contact torsoToFirstModule("torso", moduleNames_.front(), "Front", "Base");
+  mc_control::Contact torsoToFirstModule(robot().name(), moduleNames_.front(), "Front", "Base");
   std::vector<mc_control::Contact> moduleChainContacts;
   for(size_t i = 0; i + 1 < moduleNames_.size(); ++i)
   {
@@ -240,21 +240,21 @@ void PBVSRobogamiController::reset(const mc_control::ControllerResetData & reset
   // Initial position of the torso
   Eigen::Vector3d torsoInitialRPY = config()("torsoInitialRPY", Eigen::Vector3d(0., mc_rtc::constants::PI / 2., 0.));
   Eigen::Vector3d torsoInitialPosition = config()("torsoInitialPosition", Eigen::Vector3d(0., 0., 1.0));
-  robots().robot("torso").posW(sva::PTransformd(mc_rbdyn::rpyToMat(torsoInitialRPY), torsoInitialPosition));
+  robot().posW(sva::PTransformd(mc_rbdyn::rpyToMat(torsoInitialRPY), torsoInitialPosition));
 
   // Controller-wide torso pose task
   if(!torsoTask_)
   {
     double torsoStiffness = config()("torsoStiffness", 1000.0);
     double torsoWeight = config()("torsoWeight", 10000.0);
-    torsoTask_ = std::make_shared<mc_tasks::TransformTask>(robots().robot("torso").frame("torso"), torsoStiffness,
+    torsoTask_ = std::make_shared<mc_tasks::TransformTask>(robot().frame("torso"), torsoStiffness,
                                                             torsoWeight);
     double torsoPositionWeight = config()("torsoPositionWeight", 0.1);
     torsoTask_->dimWeight((Eigen::Vector6d() << 1, 1, 1, torsoPositionWeight, torsoPositionWeight, torsoPositionWeight)
                               .finished());
     solver().addTask(torsoTask_);
   }
-  torsoTask_->target(robots().robot("torso").posW());
+  torsoTask_->target(robot().posW());
 
   // GUI button for safety freeze feature
   gui()->addElement(
@@ -280,7 +280,7 @@ void PBVSRobogamiController::reset(const mc_control::ControllerResetData & reset
     topRobot.posW(X_b_r2 * X_s2_b * X_0_s1);
   };
   // Position first module on the torso's Front surface
-  placeOnTop("torso", "Front", moduleNames_.front(), "Base");
+  placeOnTop(robot().name(), "Front", moduleNames_.front(), "Base");
   // Position each robogami Base surface on the previous one's Top surface
   for(size_t i = 0; i + 1 < moduleNames_.size(); ++i) { placeOnTop(moduleNames_[i], "Top", moduleNames_[i + 1], "Base"); }
 

@@ -1,0 +1,30 @@
+<?xml version="1.0" ?>
+<!-- Cup: solid cylinder (radius 0.04 m, height 0.10 m, 0.2 kg) whose axis is the link z axis, centered 0.05 m along
+     the link x axis (as carried at the Robogami end-effector in pbvs_robogami_controller) -->
+<robot name="cup">
+	<link name="cup">
+		<inertial>
+			<origin xyz="0.05 0 0" rpy="0 0 0" />
+			<mass value="0.2"/>
+			<!-- solid cylinder: ixx = iyy = m (3 r^2 + h^2) / 12, izz = m r^2 / 2 -->
+			<inertia ixx="2.4667e-04" ixy="0" ixz="0"
+			iyy="2.4667e-04" iyz="0"
+			izz="1.6e-04" />
+		</inertial>
+		<visual>
+			<origin xyz="0.05 0 0" rpy="0 0 0" />
+			<geometry>
+				<cylinder radius="0.04" length="0.10" />
+			</geometry>
+			<material name="SemiTransparentNavy">
+				<color rgba="0.0 0.0 0.25 0.5" />
+			</material>
+		</visual>
+		<collision>
+			<origin xyz="0.05 0 0" rpy="0 0 0" />
+			<geometry>
+				<cylinder radius="0.04" length="0.10" />
+			</geometry>
+		</collision>
+	</link>
+</robot>

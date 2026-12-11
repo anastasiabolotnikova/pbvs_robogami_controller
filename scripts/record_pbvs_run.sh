@@ -12,12 +12,12 @@ OUT=$(realpath -m "${1:-./pbvs_run}")
 DURATION=${2:-60}
 ROBOT_PATH=${3:-}
 SCRIPTS=$(dirname "$(realpath "$0")")
-TORSO=$(ros2 pkg prefix torso_description)/share/torso_description
+TORSO=$(ros2 pkg prefix person_description)/share/person_description
 
 mkdir -p "$OUT/ctrl/etc" "$OUT/logs"
 cat > "$OUT/mc_rtc.yaml" <<EOF
 MainRobot:
-  module: [object, "$TORSO", torso]
+  module: [object, "$TORSO", male_torso]
 Enabled: [PBVSRobogamiController]
 Timestep: 0.005
 Log: true
